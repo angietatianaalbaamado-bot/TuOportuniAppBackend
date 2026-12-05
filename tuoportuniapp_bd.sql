@@ -1,32 +1,30 @@
--- ============================================================
--- TUOOPORTUNIAPP - CREACION DE BASE DE DATOS Y DATOS DE PRUEBA
--- Motor: PostgreSQL
--- Esquema: public
+-- TuOportuniApp: base de datos (PostgreSQL, esquema public)
+-- Autora: Angie Tatiana Alba Amado - Ficha 3186695
 --
--- IMPORTANTE:
--- Este script recrea la estructura observada en la base de datos
--- tuoportuniapp. Ejecutarlo solamente en una base de datos VACIA.
--- No ejecutarlo sobre la base de datos actual que ya contiene datos.
--- No elimina tablas ni registros.
--- ============================================================
+-- Crea las 9 tablas, carga datos de prueba y deja una consulta de
+-- verificacion al final. La estructura coincide con la base en Neon,
+-- incluidas las restricciones CHECK de rol, emisor y tipo de entrevista.
+--
+-- Usar solo en una base VACIA (no borra nada, y si las tablas ya
+-- existen va a dar error).
 
 BEGIN;
 
--- 1. TABLA DE USUARIOS
+-- 1. usuarios
 CREATE TABLE usuarios (
     id_usuario SERIAL PRIMARY KEY,
     nombre VARCHAR,
     apellido VARCHAR,
     correo VARCHAR UNIQUE,
     contrasena VARCHAR,
-    rol VARCHAR,
+    rol VARCHAR CHECK (rol IN ('candidato', 'empresa', 'administrador')),
     estado BOOLEAN,
     fecha_creacion TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     reset_token_hash VARCHAR,
     reset_token_expira TIMESTAMP WITH TIME ZONE
 );
 
--- 2. TABLA DE EMPRESAS
+-- 2. empresas
 CREATE TABLE empresas (
     id_empresa SERIAL PRIMARY KEY,
     nombre_empresa VARCHAR NOT NULL,
@@ -36,7 +34,7 @@ CREATE TABLE empresas (
     estado_verificacion BOOLEAN DEFAULT FALSE
 );
 
--- 3. TABLA DE VACANTES
+-- 3. vacantes
 CREATE TABLE vacantes (
     id_vacante SERIAL PRIMARY KEY,
     id_empresa INTEGER REFERENCES empresas(id_empresa),
@@ -51,7 +49,7 @@ CREATE TABLE vacantes (
     modalidad VARCHAR DEFAULT 'presencial'
 );
 
--- 4. TABLA DE POSTULACIONES
+-- 4. postulaciones
 CREATE TABLE postulaciones (
     id_postulacion SERIAL PRIMARY KEY,
     id_vacante INTEGER REFERENCES vacantes(id_vacante),
@@ -60,7 +58,7 @@ CREATE TABLE postulaciones (
     estado VARCHAR DEFAULT 'pendiente'
 );
 
--- 5. TABLA DE PERFIL DEL CANDIDATO
+-- 5. perfil_candidato
 CREATE TABLE perfil_candidato (
     id_perfil SERIAL PRIMARY KEY,
     id_usuario INTEGER REFERENCES usuarios(id_usuario),
@@ -70,7 +68,7 @@ CREATE TABLE perfil_candidato (
     hoja_vida_url VARCHAR
 );
 
--- 6. TABLA DE ENTREVISTAS
+-- 6. entrevistas
 CREATE TABLE entrevistas (
     id_entrevista SERIAL PRIMARY KEY,
     id_postulacion INTEGER REFERENCES postulaciones(id_postulacion),
@@ -80,14 +78,14 @@ CREATE TABLE entrevistas (
     enlace VARCHAR
 );
 
--- 7. TABLA DE CHATS
+-- 7. chats
 CREATE TABLE chats (
     id_chat SERIAL PRIMARY KEY,
     id_empresa INTEGER REFERENCES empresas(id_empresa),
     id_usuario INTEGER REFERENCES usuarios(id_usuario)
 );
 
--- 8. TABLA DE MENSAJES
+-- 8. mensajes
 CREATE TABLE mensajes (
     id_mensaje SERIAL PRIMARY KEY,
     id_chat INTEGER REFERENCES chats(id_chat),
@@ -96,7 +94,7 @@ CREATE TABLE mensajes (
     emisor VARCHAR CHECK (emisor IN ('candidato', 'empresa'))
 );
 
--- 9. TABLA DE NOTIFICACIONES
+-- 9. notificaciones
 CREATE TABLE notificaciones (
     id_notificacion SERIAL PRIMARY KEY,
     id_usuario INTEGER REFERENCES usuarios(id_usuario),
@@ -105,11 +103,7 @@ CREATE TABLE notificaciones (
     fecha TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
 );
 
--- ============================================================
--- DATOS DE PRUEBA
--- Los registros siguientes son ficticios y solo para pruebas.
--- La contrasena es un texto de ejemplo, no una clave utilizable.
--- ============================================================
+-- Datos de prueba (todos ficticios; la contrasena no sirve para iniciar sesion)
 
 INSERT INTO usuarios
     (id_usuario, nombre, apellido, correo, contrasena, rol, estado)
@@ -123,7 +117,7 @@ INSERT INTO empresas
     (id_empresa, nombre_empresa, correo, descripcion, ubicacion, estado_verificacion)
 VALUES
     (1, 'Soluciones Laborales Demo', 'contacto@soluciones-demo.test',
-     'Empresa ficticia para validar el funcionamiento de TuOportuniApp.',
+     'Empresa ficticia para probar la aplicacion.',
      'Bogota, Colombia', TRUE);
 
 INSERT INTO vacantes
@@ -144,7 +138,7 @@ INSERT INTO perfil_candidato
     (id_perfil, id_usuario, profesion, experiencia, habilidades, hoja_vida_url)
 VALUES
     (1, 1, 'Tecnologa en formacion',
-     'Experiencia academica en proyectos de desarrollo de software.',
+     'Proyectos academicos de desarrollo de software.',
      'JavaScript, HTML, CSS y PostgreSQL',
      'https://ejemplo.test/hoja-de-vida');
 
@@ -170,34 +164,30 @@ INSERT INTO notificaciones
 VALUES
     (1, 1, 'Tu postulacion fue registrada correctamente.', FALSE);
 
--- Ajustar las secuencias SERIAL para que los siguientes INSERT
--- automaticos continuen despues de los identificadores de prueba.
+-- Como los datos de prueba llevan id fijo, hay que mover las secuencias
+-- para que los proximos registros no choquen con ellos.
 SELECT setval(pg_get_serial_sequence('usuarios', 'id_usuario'),
-              COALESCE((SELECT MAX(id_usuario) FROM usuarios), 1));
+              (SELECT MAX(id_usuario) FROM usuarios));
 SELECT setval(pg_get_serial_sequence('empresas', 'id_empresa'),
-              COALESCE((SELECT MAX(id_empresa) FROM empresas), 1));
+              (SELECT MAX(id_empresa) FROM empresas));
 SELECT setval(pg_get_serial_sequence('vacantes', 'id_vacante'),
-              COALESCE((SELECT MAX(id_vacante) FROM vacantes), 1));
+              (SELECT MAX(id_vacante) FROM vacantes));
 SELECT setval(pg_get_serial_sequence('postulaciones', 'id_postulacion'),
-              COALESCE((SELECT MAX(id_postulacion) FROM postulaciones), 1));
+              (SELECT MAX(id_postulacion) FROM postulaciones));
 SELECT setval(pg_get_serial_sequence('perfil_candidato', 'id_perfil'),
-              COALESCE((SELECT MAX(id_perfil) FROM perfil_candidato), 1));
+              (SELECT MAX(id_perfil) FROM perfil_candidato));
 SELECT setval(pg_get_serial_sequence('entrevistas', 'id_entrevista'),
-              COALESCE((SELECT MAX(id_entrevista) FROM entrevistas), 1));
+              (SELECT MAX(id_entrevista) FROM entrevistas));
 SELECT setval(pg_get_serial_sequence('chats', 'id_chat'),
-              COALESCE((SELECT MAX(id_chat) FROM chats), 1));
+              (SELECT MAX(id_chat) FROM chats));
 SELECT setval(pg_get_serial_sequence('mensajes', 'id_mensaje'),
-              COALESCE((SELECT MAX(id_mensaje) FROM mensajes), 1));
+              (SELECT MAX(id_mensaje) FROM mensajes));
 SELECT setval(pg_get_serial_sequence('notificaciones', 'id_notificacion'),
-              COALESCE((SELECT MAX(id_notificacion) FROM notificaciones), 1));
+              (SELECT MAX(id_notificacion) FROM notificaciones));
 
 COMMIT;
 
--- ============================================================
--- CONSULTAS DE VERIFICACION
--- Ejecutar despues de crear la base de datos y cargar los datos.
--- ============================================================
-
+-- Verificacion: cuantos registros quedaron en cada tabla
 SELECT 'usuarios' AS tabla, COUNT(*) AS registros FROM usuarios
 UNION ALL SELECT 'empresas', COUNT(*) FROM empresas
 UNION ALL SELECT 'vacantes', COUNT(*) FROM vacantes
@@ -208,3 +198,6 @@ UNION ALL SELECT 'chats', COUNT(*) FROM chats
 UNION ALL SELECT 'mensajes', COUNT(*) FROM mensajes
 UNION ALL SELECT 'notificaciones', COUNT(*) FROM notificaciones
 ORDER BY tabla;
+
+-- Para comprobar las restricciones (debe fallar con "violates check constraint"):
+-- INSERT INTO usuarios (nombre, correo, rol) VALUES ('X', 'x@prueba.test', 'otro');
